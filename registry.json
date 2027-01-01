@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "plugins": [
+    {
+      "id": "gateway-identity",
+      "name": "Gateway identity",
+      "description": "Names the person behind each request that comes through a Claude apps gateway.",
+      "author": "jrmatherly",
+      "repository": "https://github.com/jrmatherly/cpa-gateway-identity",
+      "license": "MIT",
+      "install": { "type": "github-release" }
+    }
+  ]
+}

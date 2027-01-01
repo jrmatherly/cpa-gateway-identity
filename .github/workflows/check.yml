@@ -1,0 +1,73 @@
+name: Check
+
+on:
+  push:
+    branches: ['**']
+  # release.yml runs the same jobs and publishes the files they built.
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, such as v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No caches: a release must not take files that another run left behind.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+          use-cache: false
+      - run: go vet ./...
+      - run: go test ./...
+      - run: shellcheck build.sh loadtest.sh
+      - name: Build
+        env:
+          TAG: ${{ inputs.tag || 'v0.0.0' }}
+        run: ./build.sh "${TAG#v}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  loadtest:
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Load the plugin into the oldest and the newest CPA tried so far
+        env:
+          ARCH: ${{ matrix.arch }}
+          PULL: missing
+        run: |
+          for cpa in v8.1.29 v8.1.43; do
+            ./loadtest.sh dist/gateway-identity_*_linux_"$ARCH".zip "$cpa"
+          done

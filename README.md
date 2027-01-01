@@ -52,6 +52,25 @@ go test ./...
 go vet ./...
 ```
 
+## Build and load-test
+
+You need Go, [Zig](https://ziglang.org) and `zip`. This builds the plugin for
+Linux on amd64 and arm64, with `checksums.txt`, into `dist/`:
+
+```sh
+./build.sh 0.1.0
+```
+
+The load test puts a built file into a real CPA container and checks who gets in.
+It needs Docker, `curl`, `jq` and `unzip`:
+
+```sh
+./loadtest.sh dist/gateway-identity_0.1.0_linux_arm64.zip v8.1.43
+```
+
+It uses the CPA image for the file's architecture that is already on your
+machine. Put `PULL=missing` in front to download a missing one.
+
 ## License
 
 [MIT](LICENSE). The C interface in `main.go` comes from CPA's example plugin,
