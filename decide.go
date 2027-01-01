@@ -35,7 +35,7 @@ func decide(secret string, headers http.Header) decision {
 	if secret == "" || subtle.ConstantTimeCompare([]byte(secret), []byte(headers.Get("x-gateway-token"))) != 1 {
 		return decision{}
 	}
-	email := strings.ToLower(identity(headers, "x-claude-gateway-user-email"))
+	email := strings.Map(lowerASCII, identity(headers, "x-claude-gateway-user-email"))
 	// An email that reads like a subject would name somebody else.
 	if email != "" && !strings.HasPrefix(email, "subject:") {
 		return decision{Authenticated: true, Principal: email}
@@ -54,4 +54,13 @@ func identity(headers http.Header, name string) string {
 		return ""
 	}
 	return strings.TrimSpace(value)
+}
+
+// lowerASCII leaves other letters alone. Unicode's lower case turns the Kelvin
+// sign into a plain k, which would give two people one name.
+func lowerASCII(letter rune) rune {
+	if 'A' <= letter && letter <= 'Z' {
+		return letter + 'a' - 'A'
+	}
+	return letter
 }

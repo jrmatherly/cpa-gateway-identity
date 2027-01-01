@@ -13,7 +13,7 @@ lists a version, there is nothing to install.
 The plugin looks for the `x-gateway-token` header. When it holds your secret, the
 caller is:
 
-1. the email in `x-claude-gateway-user-email`, in lower case, or
+1. the email in `x-claude-gateway-user-email`, with A to Z in lower case, or
 2. without an email, `subject:` and the value of `x-claude-gateway-user-id`.
 
 The gateway percent-encodes both values, and the plugin decodes them. An email
