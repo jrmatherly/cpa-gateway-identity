@@ -38,7 +38,9 @@ the plugin declines, and CPA checks its client keys as usual.
 ## What it trusts
 
 - **The secret is the whole proof.** Whoever has it can name anybody. Give it to
-  your gateway and CPA alone.
+  your gateway and CPA alone. Every other plugin in CPA can read the headers of a
+  request, and so this secret and the email. Install only plugins that you trust
+  with both.
 - **Keep at least one client key in CPA.** Without one, CPA lets everybody in
   while this plugin is off or does not load.
 - **The gateway's credential for CPA must not be one of CPA's client keys.**
@@ -59,8 +61,36 @@ plugins:
       secret: "<the value of x-gateway-token>"
 ```
 
+Make the secret with `openssl rand -hex 32`. The plugin refuses one that is shorter
+than 32 characters.
+
 Configure your gateway to forward the user's identity and to send the same value
 in the `x-gateway-token` header.
+
+With Oh My CPA, use a version newer than v1.14.0. That version stores the first 8
+characters of the email and cannot match the person.
+
+## Limits, and `cpa-key-billing`
+
+**Limit people in the gateway, not in `cpa-key-billing`.** The gateway has its own
+[spend limits](https://code.claude.com/docs/en/claude-apps-gateway-spend-limits).
+Set one for the whole organization first. It holds for everybody from their first
+request, also for somebody whose sign-in provider sends no email, and the gateway
+does not try another upstream after it. A limit caps the estimated cost in dollars
+for a day, a week or a month. Requests that somebody sends at the same moment can
+together go over it. Without its database the gateway lets requests through, unless
+you set `enforcement.fail_closed_on_error`.
+
+A plan in `cpa-key-billing` is weaker for people who come through the gateway. You
+can give one only after the first request. When it is used up and the gateway has a
+second upstream, somebody without an email is served there.
+
+**Prices.** With `allow_unpriced_models: false`, which is the default, a model
+without a price is refused, and the person sees only "all upstreams failed". With a
+second upstream they are served there, and CPA counts nothing.
+`cpa-key-billing` loads prices from models.dev by itself, so CPA must be able to
+reach it. Set a price by hand for a model that models.dev does not list. Send one
+request to each model of your gateway before people use it.
 
 ## Run the tests
 
