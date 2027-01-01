@@ -26,10 +26,13 @@ for target in amd64:x86_64 arm64:aarch64; do
   # glibc 2.36 is the C library of CPA's image.
   CGO_ENABLED=1 GOOS=linux GOARCH=$arch CC="zig cc -target ${target##*:}-linux-gnu.2.36" \
     go build -buildmode=c-shared -trimpath -ldflags "-X main.version=$version" -o "$work/$arch/gateway-identity.so" .
-  # A fixed time and mode give the same zip for the same library.
-  chmod 755 "$work/$arch/gateway-identity.so"
-  TZ=UTC touch -t 198001010000 "$work/$arch/gateway-identity.so"
-  TZ=UTC zip -qXj "dist/gateway-identity_${version}_linux_$arch.zip" "$work/$arch/gateway-identity.so"
+  # Fixed times and modes give the same zip for the same library.
+  files=("$work/$arch/gateway-identity.so" "$work/$arch/LICENSE" "$work/$arch/THIRD_PARTY_NOTICES.txt")
+  cp LICENSE THIRD_PARTY_NOTICES.txt "$work/$arch/"
+  chmod 755 "${files[0]}"
+  chmod 644 "${files[1]}" "${files[2]}"
+  TZ=UTC touch -t 198001010000 "${files[@]}"
+  TZ=UTC zip -qXj "dist/gateway-identity_${version}_linux_$arch.zip" "${files[@]}"
 done
 
 (cd dist && shasum -a 256 ./*.zip | sed 's|\./||' > checksums.txt && cat checksums.txt)
