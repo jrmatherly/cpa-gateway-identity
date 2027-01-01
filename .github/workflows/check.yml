@@ -68,6 +68,6 @@ jobs:
           ARCH: ${{ matrix.arch }}
           PULL: missing
         run: |
-          for cpa in v8.1.29 v8.1.43; do
+          for cpa in v8.1.29 v8.2.0; do
             ./loadtest.sh dist/gateway-identity_*_linux_"$ARCH".zip "$cpa"
           done

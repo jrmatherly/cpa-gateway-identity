@@ -1,7 +1,10 @@
 package main
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"net/http"
 	"net/url"
 	"strings"
@@ -29,21 +32,36 @@ func secretFrom(configYAML []byte) string {
 	return config.Secret
 }
 
+// minSecretLength keeps the secret out of reach of somebody who knows an email and
+// its caller's name and tries secrets until they match.
+const minSecretLength = 32
+
 // decide trusts the identity headers only beside the secret. The zero decision
 // declines, and CPA then tries its client keys.
 func decide(secret string, headers http.Header) decision {
 	if secret == "" || subtle.ConstantTimeCompare([]byte(secret), []byte(headers.Get("x-gateway-token"))) != 1 {
 		return decision{}
 	}
+	if utf8.RuneCountInString(secret) < minSecretLength {
+		return decision{DenyStatusCode: http.StatusUnauthorized, DenyMessage: "the plugin's secret is shorter than 32 characters"}
+	}
 	email := strings.Map(lowerASCII, identity(headers, "x-claude-gateway-user-email"))
 	// An email that reads like a subject would name somebody else.
 	if email != "" && !strings.HasPrefix(email, "subject:") {
-		return decision{Authenticated: true, Principal: email}
+		return decision{Authenticated: true, Principal: callerName(secret, email)}
 	}
 	if id := identity(headers, "x-claude-gateway-user-id"); id != "" {
-		return decision{Authenticated: true, Principal: "subject:" + id}
+		return decision{Authenticated: true, Principal: callerName(secret, "subject:"+id)}
 	}
 	return decision{DenyStatusCode: http.StatusUnauthorized, DenyMessage: "the gateway sent no identity"}
+}
+
+// callerName adds an ending that only a holder of the secret can compute. Another
+// plugin may take a caller's name as a key, so an email alone must not be one.
+func callerName(secret, person string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("caller\x00" + person))
+	return person + "#" + hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
 // identity reads a header that the gateway percent-encodes. It gives nothing for

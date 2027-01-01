@@ -147,7 +147,7 @@ func registration() any {
 			"ConfigFields": []map[string]string{{
 				"Name":        "secret",
 				"Type":        "string",
-				"Description": "The value of the x-gateway-token header that your gateway sends",
+				"Description": "The value of the x-gateway-token header that your gateway sends, at least 32 characters",
 			}},
 		},
 		"capabilities": map[string]bool{
