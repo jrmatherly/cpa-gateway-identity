@@ -5,7 +5,8 @@ It names the person behind each request that comes through a
 [Claude apps gateway](https://code.claude.com/docs/en/claude-apps-gateway-config),
 so CPA counts the request as theirs.
 
-**It is not released yet.** There is nothing to download or install.
+Until the [releases page](https://github.com/jrmatherly/cpa-gateway-identity/releases)
+lists a version, there is nothing to install.
 
 ## What it does
 
@@ -15,6 +16,9 @@ caller is:
 1. the email in `x-claude-gateway-user-email`, in lower case, or
 2. without an email, `subject:` and the value of `x-claude-gateway-user-id`.
 
+The gateway percent-encodes both values, and the plugin decodes them. An email
+that it cannot read counts as no email.
+
 With the secret and neither header, the answer is 401. Without the right secret,
 the plugin declines, and CPA checks its client keys as usual.
 
@@ -22,6 +26,8 @@ the plugin declines, and CPA checks its client keys as usual.
 
 - **The secret is the whole proof.** Whoever has it can name anybody. Give it to
   your gateway and CPA alone.
+- **Keep at least one client key in CPA.** Without one, CPA lets everybody in
+  while this plugin is off or does not load.
 - **The gateway's credential for CPA must not be one of CPA's client keys.**
   With a real client key there, requests count for that key and not for the
   person, and the plugin cannot see it.
@@ -74,4 +80,5 @@ machine. Put `PULL=missing` in front to download a missing one.
 ## License
 
 [MIT](LICENSE). The C interface in `main.go` comes from CPA's example plugin,
-whose copyright notice is in the license.
+whose copyright notice is in the license. What else the built library contains is
+in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

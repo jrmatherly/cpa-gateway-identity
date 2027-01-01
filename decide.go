@@ -3,7 +3,9 @@ package main
 import (
 	"crypto/subtle"
 	"net/http"
+	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -33,11 +35,23 @@ func decide(secret string, headers http.Header) decision {
 	if secret == "" || subtle.ConstantTimeCompare([]byte(secret), []byte(headers.Get("x-gateway-token"))) != 1 {
 		return decision{}
 	}
-	if email := strings.ToLower(strings.TrimSpace(headers.Get("x-claude-gateway-user-email"))); email != "" {
+	email := strings.ToLower(identity(headers, "x-claude-gateway-user-email"))
+	// An email that reads like a subject would name somebody else.
+	if email != "" && !strings.HasPrefix(email, "subject:") {
 		return decision{Authenticated: true, Principal: email}
 	}
-	if id := strings.TrimSpace(headers.Get("x-claude-gateway-user-id")); id != "" {
+	if id := identity(headers, "x-claude-gateway-user-id"); id != "" {
 		return decision{Authenticated: true, Principal: "subject:" + id}
 	}
 	return decision{DenyStatusCode: http.StatusUnauthorized, DenyMessage: "the gateway sent no identity"}
+}
+
+// identity reads a header that the gateway percent-encodes. It gives nothing for
+// a value with damaged letters, because two people could share what is left.
+func identity(headers http.Header, name string) string {
+	value, err := url.PathUnescape(headers.Get(name))
+	if err != nil || strings.ContainsRune(value, utf8.RuneError) {
+		return ""
+	}
+	return strings.TrimSpace(value)
 }
