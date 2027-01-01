@@ -30,6 +30,10 @@ them as one person. `cpa-key-billing` does not: it starts again without their pl
 and without the quota they had used. Sessions and prompt caches in CPA start again
 once.
 
+If the secret leaked, change it and also delete the old records in `cpa-key-billing`.
+Whoever has the old secret and knows an email can still read that person's earlier
+usage there.
+
 Nobody can open their own page in `cpa-key-billing` through the gateway, because
 nobody is told their full name. Oh My CPA shows people their own usage.
 
@@ -42,6 +46,9 @@ the plugin declines, and CPA checks its client keys as usual.
   your gateway and CPA alone. Every other plugin in CPA can read the headers of a
   request, and so this secret and the email. Install only plugins that you trust
   with both.
+- **CPA shows both to its operators.** Whoever can read CPA's configuration, also
+  through its management API, can read the secret. CPA's request and error logs hold
+  the email in plain text.
 - **Keep at least one client key in CPA.** Without one, CPA lets everybody in
   while this plugin is off or does not load.
 - **The gateway's credential for CPA must not be one of CPA's client keys.**
@@ -77,10 +84,11 @@ older one stores the first 8 characters of the email and cannot match the person
 **Limit people in the gateway, not in `cpa-key-billing`.** The gateway has its own
 [spend limits](https://code.claude.com/docs/en/claude-apps-gateway-spend-limits).
 Set a default for the whole organization first. It is a limit for each person and not
-a shared budget, and a limit for a group or for one person replaces it. It holds from
-the first request, also for somebody whose sign-in provider sends no email, and the
-gateway does not try another upstream after it. A limit caps the estimated cost in dollars
-for a day, a week or a month. Requests that somebody sends at the same moment can
+a shared budget. A limit for a group or for one person replaces it only for the same
+period: a weekly limit does not lift a monthly default. The default holds from the
+first request, also for somebody whose sign-in provider sends no email, and the gateway
+does not try another upstream after it. A limit caps the estimated cost in dollars for
+a day, a week or a month. Requests that somebody sends at the same moment can
 together go over it. Without its database the gateway lets requests through, unless
 you set `enforcement.fail_closed_on_error`.
 

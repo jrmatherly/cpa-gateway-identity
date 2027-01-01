@@ -48,7 +48,7 @@ func TestDecide(t *testing.T) {
 		"id only":          {secret, map[string]string{token: secret, id: "1"}, decision{Authenticated: true, Principal: "subject:1"}},
 		"encoded email":    {secret, map[string]string{token: secret, email: "Jos%C3%A9%2541+x@Example.com", id: "1"}, decision{Authenticated: true, Principal: "josé%41+x@example.com"}},
 		"lookalike letter": {secret, map[string]string{token: secret, email: "%E2%84%AAate@example.com"}, decision{Authenticated: true, Principal: "\u212aate@example.com"}},
-		"encoded id":       {secret, map[string]string{token: secret, id: "s%C3%BCb%2541"}, decision{Authenticated: true, Principal: "subject:süb%41"}},
+		"encoded id":       {secret, map[string]string{token: secret, id: "S%C3%BCb%2541"}, decision{Authenticated: true, Principal: "subject:Süb%41"}},
 		"damaged email":    {secret, map[string]string{token: secret, email: "jos\xe9@example.com", id: "1"}, decision{Authenticated: true, Principal: "subject:1"}},
 		"broken encoding":  {secret, map[string]string{token: secret, email: "jane%zz@example.com", id: "1"}, decision{Authenticated: true, Principal: "subject:1"}},
 		"email as subject": {secret, map[string]string{token: secret, email: "Subject:2", id: "1"}, decision{Authenticated: true, Principal: "subject:1"}},

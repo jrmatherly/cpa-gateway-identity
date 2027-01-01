@@ -36,7 +36,12 @@ func TestHandleMethod(t *testing.T) {
 		t.Errorf("a request that does not parse: %s", got)
 	}
 
-	call(t, "plugin.reconfigure", map[string]any{"config_yaml": []byte("secret: [")})
+	// Without an access provider and without a client key, CPA lets everybody in.
+	for _, settings := range []string{"secret: short", "secret: ["} {
+		if got := call(t, "plugin.reconfigure", map[string]any{"config_yaml": []byte(settings)}); got != registered {
+			t.Errorf("registration with %q = %s", settings, got)
+		}
+	}
 	if got := call(t, authenticateMethod, map[string]any{"Headers": headers}); got != declined {
 		t.Errorf("after invalid settings: %s", got)
 	}
