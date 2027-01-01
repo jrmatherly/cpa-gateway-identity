@@ -19,6 +19,19 @@ caller is:
 The gateway percent-encodes both values, and the plugin decodes them. An email
 that it cannot read counts as no email.
 
+The plugin then adds `#` and 32 hex digits, which it computes from the name and your
+secret. Other plugins may accept a caller's name as a key: `cpa-key-billing` shows
+somebody's usage to whoever sends it. With the ending, knowing an email is not
+enough. Oh My CPA cuts the ending off again and needs no secret for that.
+
+When you change the secret, each person gets a new ending. Oh My CPA still counts
+them as one person. `cpa-key-billing` does not: it starts again without their plan
+and without the quota they had used. Sessions and prompt caches in CPA start again
+once.
+
+Nobody can open their own page in `cpa-key-billing` through the gateway, because
+nobody is told their full name. Oh My CPA shows people their own usage.
+
 With the secret and neither header, the answer is 401. Without the right secret,
 the plugin declines, and CPA checks its client keys as usual.
 

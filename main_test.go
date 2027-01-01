@@ -20,14 +20,15 @@ func call(t *testing.T, method string, request any) string {
 }
 
 func TestHandleMethod(t *testing.T) {
-	registered := call(t, "plugin.register", map[string]any{"config_yaml": []byte("{enabled: true, secret: s3cret}")})
-	if !strings.Contains(registered, `"Version":"dev"`) || strings.Contains(registered, "s3cret") {
+	const secret = "0123456789abcdef0123456789abcdef"
+	registered := call(t, "plugin.register", map[string]any{"config_yaml": []byte("{enabled: true, secret: " + secret + "}")})
+	if !strings.Contains(registered, `"Version":"dev"`) || strings.Contains(registered, secret) {
 		t.Errorf("registration = %s", registered)
 	}
 
-	const accepted = `{"ok":true,"result":{"Authenticated":true,"Principal":"jane@example.com"}}`
+	accepted := `{"ok":true,"result":{"Authenticated":true,"Principal":"` + callerName(secret, "jane@example.com") + `"}}`
 	const declined = `{"ok":true,"result":{"Authenticated":false}}`
-	headers := map[string][]string{"X-Gateway-Token": {"s3cret"}, "X-Claude-Gateway-User-Email": {"jane@example.com"}}
+	headers := map[string][]string{"X-Gateway-Token": {secret}, "X-Claude-Gateway-User-Email": {"jane@example.com"}}
 	if got := call(t, authenticateMethod, map[string]any{"Headers": headers}); got != accepted {
 		t.Errorf("with the secret: %s", got)
 	}
