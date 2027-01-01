@@ -21,8 +21,9 @@ that it cannot read counts as no email.
 
 The plugin then adds `#` and 32 hex digits, which it computes from the name and your
 secret. Other plugins may accept a caller's name as a key: `cpa-key-billing` shows
-somebody's usage to whoever sends it. With the ending, knowing an email is not
-enough. Oh My CPA cuts the ending off again and needs no secret for that.
+somebody's usage to whoever sends it and, where `allow_api_key_quota_reset` is on,
+lets them reset the quota of a provider account. With the ending, knowing an email is
+not enough. Oh My CPA cuts the ending off again and needs no secret for that.
 
 When you change the secret, each person gets a new ending. Oh My CPA still counts
 them as one person. `cpa-key-billing` does not: it starts again without their plan
@@ -62,21 +63,23 @@ plugins:
 ```
 
 Make the secret with `openssl rand -hex 32`. The plugin refuses one that is shorter
-than 32 characters.
+than 32 characters. CPA then answers the gateway's requests with 401, and a gateway
+with a second upstream serves people there instead.
 
 Configure your gateway to forward the user's identity and to send the same value
 in the `x-gateway-token` header.
 
-With Oh My CPA, use a version newer than v1.14.0. That version stores the first 8
-characters of the email and cannot match the person.
+With Oh My CPA, use a version whose release notes name the Claude apps gateway. An
+older one stores the first 8 characters of the email and cannot match the person.
 
 ## Limits, and `cpa-key-billing`
 
 **Limit people in the gateway, not in `cpa-key-billing`.** The gateway has its own
 [spend limits](https://code.claude.com/docs/en/claude-apps-gateway-spend-limits).
-Set one for the whole organization first. It holds for everybody from their first
-request, also for somebody whose sign-in provider sends no email, and the gateway
-does not try another upstream after it. A limit caps the estimated cost in dollars
+Set a default for the whole organization first. It is a limit for each person and not
+a shared budget, and a limit for a group or for one person replaces it. It holds from
+the first request, also for somebody whose sign-in provider sends no email, and the
+gateway does not try another upstream after it. A limit caps the estimated cost in dollars
 for a day, a week or a month. Requests that somebody sends at the same moment can
 together go over it. Without its database the gateway lets requests through, unless
 you set `enforcement.fail_closed_on_error`.
