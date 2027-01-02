@@ -5,8 +5,7 @@ import (
 	"time"
 )
 
-// What can go wrong without any other sign than a 401. No text may hold a secret or
-// a person, because CPA's log keeps it.
+// No text may hold a secret or a person, because CPA's log keeps it.
 const (
 	warnNoSecret    = "no secret is set, or the settings cannot be read, so the plugin accepts no request"
 	warnShortSecret = "the secret is shorter than 32 characters, so the plugin accepts no request"

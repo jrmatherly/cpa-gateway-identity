@@ -42,7 +42,7 @@ Nobody can open their own page in `cpa-key-billing` through the gateway, because
 nobody is told their full name. Oh My CPA shows people their own usage.
 
 With the secret and neither header, the answer is 401. Without the right secret,
-the plugin declines, and CPA checks its client keys as usual.
+the plugin declines, and only a client key of CPA lets the request in.
 
 ## What it trusts
 
@@ -79,7 +79,9 @@ with a second upstream serves people there instead.
 
 To keep the secret out of CPA's configuration, leave `secret` out and set the environment
 variable `GATEWAY_IDENTITY_SECRET` for the CPA process. The setting wins if you use both.
-Restart CPA after you change the variable. Every plugin in CPA can read the variable too.
+Restart CPA after you change the variable. With Docker, recreate the container, because a
+restart keeps the old environment. The plugin does not see a variable from CPA's own `.env`
+file. Every plugin in CPA can read the variable too.
 
 Configure your gateway to forward the user's identity and to send the same value
 in the `x-gateway-token` header.
@@ -89,11 +91,11 @@ older one stores the first 8 characters of the email and cannot match the person
 
 ## When requests are refused
 
-CPA's log says why, in a line that starts with `gateway-identity:`.
+CPA's log says why, in a line that contains `gateway-identity:`.
 
 | The line says | What to do |
 | --- | --- |
-| no secret is set, or the settings cannot be read | Set `secret` to a text in quotes, or set `GATEWAY_IDENTITY_SECRET` |
+| no secret is set, or the settings cannot be read | Set `secret` to a text in quotes, or remove it and set `GATEWAY_IDENTITY_SECRET` |
 | the secret is shorter than 32 characters | Make a longer one and give it to the gateway too |
 | a request carried an x-gateway-token that is not the plugin's secret | Give both sides the same secret. Somebody who tries secrets also causes this line |
 | a request named a person but carried no x-gateway-token | Add the header to the gateway's CPA upstream |

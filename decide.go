@@ -50,7 +50,7 @@ func isShort(secret string) bool {
 }
 
 // decide trusts the identity headers only beside the secret. The zero decision
-// declines, and CPA then tries its client keys. The text says what the operator must
+// declines, which leaves the request to CPA's client keys. The text says what the operator must
 // repair, if the settings alone do not show it.
 func decide(secret string, headers http.Header) (decision, string) {
 	token := headers.Get("x-gateway-token")

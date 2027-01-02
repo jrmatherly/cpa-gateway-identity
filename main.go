@@ -36,7 +36,8 @@ extern int cliproxyPluginCall(char*, uint8_t*, size_t, cliproxy_buffer*);
 extern void cliproxyPluginFree(void*, size_t);
 extern void cliproxyPluginShutdown(void);
 
-// CPA never frees its interface, and a newer copy of the plugin may share this one.
+// Shutdown does not clear this: CPA never frees the interface, and a reload of the same
+// file shares this variable.
 static const cliproxy_host_api* host_api;
 
 static void keep_host_api(const cliproxy_host_api* host) {

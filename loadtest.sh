@@ -113,10 +113,10 @@ check 'wrong secret and email' 401 "$(status --header 'x-gateway-token: wrong' -
 check 'secret alone' 401 "$(status --header "$token" "$models")"
 
 logged() { docker logs "$name" 2>&1 | grep -cF -- "$1" || true; }
-check 'warning: wrong secret' 1 "$(logged 'an x-gateway-token that is not')"
-check 'warning: no identity' 1 "$(logged 'named nobody')"
+check 'warning: wrong secret' 1 "$(logged 'gateway-identity: a request carried an x-gateway-token that is not')"
+check 'warning: no identity' 1 "$(logged 'gateway-identity: a request with the right secret named nobody')"
 check 'email alone' 401 "$(status --header "$email" "$models")"
-check 'warning: no token' 1 "$(logged 'carried no x-gateway-token')"
+check 'warning: no token' 1 "$(logged 'gateway-identity: a request named a person but carried no x-gateway-token')"
 check 'lines with the secret' 0 "$(logged "$secret")"
 check 'lines with the email' 0 "$(logged jane@example.com)"
 
