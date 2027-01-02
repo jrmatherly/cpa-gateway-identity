@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -21,6 +22,12 @@ func call(t *testing.T, method string, request any) string {
 
 func TestHandleMethod(t *testing.T) {
 	const secret = "0123456789abcdef0123456789abcdef"
+	t.Setenv(secretVariable, "")
+	var logged []string
+	old := warner
+	warner = &warnings{write: func(message string) { logged = append(logged, message) }}
+	t.Cleanup(func() { warner = old })
+
 	registered := call(t, "plugin.register", map[string]any{"config_yaml": []byte("{enabled: true, secret: " + secret + "}")})
 	if !strings.Contains(registered, `"Version":"dev"`) || strings.Contains(registered, secret) {
 		t.Errorf("registration = %s", registered)
@@ -44,5 +51,11 @@ func TestHandleMethod(t *testing.T) {
 	}
 	if got := call(t, authenticateMethod, map[string]any{"Headers": headers}); got != declined {
 		t.Errorf("after invalid settings: %s", got)
+	}
+
+	call(t, "plugin.reconfigure", map[string]any{"config_yaml": []byte("secret: " + secret)})
+	call(t, authenticateMethod, map[string]any{"Headers": map[string][]string{"X-Gateway-Token": {"wrong"}}})
+	if want := []string{warnShortSecret, warnNoSecret, warnWrongSecret}; !slices.Equal(logged, want) {
+		t.Errorf("logged %q, want %q", logged, want)
 	}
 }

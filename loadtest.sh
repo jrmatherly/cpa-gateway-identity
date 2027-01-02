@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Loads a built plugin into a real CPA and checks who gets in.
 #
-#   loadtest.sh <zip> <CPA version>
+#   loadtest.sh <zip> <CPA version, optionally with @sha256:digest>
 #   loadtest.sh dist/gateway-identity_0.1.0_linux_arm64.zip v8.1.43
 #
 # It needs Docker, curl, jq and unzip, and uses only an image that is
-# already on the machine. PULL=missing downloads it.
+# already on the machine. PULL=missing downloads it. SECRET_IN=environment gives the
+# plugin its secret in GATEWAY_IDENTITY_SECRET and not in its settings.
 set -euo pipefail
 
 zip=${1:-}
@@ -16,10 +17,11 @@ if ! [[ ${zip##*/} =~ ^gateway-identity_(.+)_linux_(amd64|arm64)\.zip$ ]]; then
 fi
 version=${BASH_REMATCH[1]}
 arch=${BASH_REMATCH[2]}
-if ! [[ $cpa =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "the CPA version must look like v8.1.43" >&2
+if ! [[ $cpa =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)(@sha256:[0-9a-f]{64})?$ ]]; then
+  echo "the CPA version must look like v8.1.43 or v8.1.43@sha256:<digest>" >&2
   exit 2
 fi
+cpa_version=${BASH_REMATCH[1]}
 
 work=$(mktemp -d)
 name=gateway-identity-loadtest-${work##*.}
@@ -39,6 +41,14 @@ random() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
 client_key=client-$(random)
 secret=secret-$(random)
 management_key=management-$(random)
+case ${SECRET_IN:-settings} in
+  settings) setting=", secret: $secret" variable='' ;;
+  environment) setting='' variable=$secret ;;
+  *)
+    echo "SECRET_IN must be settings or environment" >&2
+    exit 2
+    ;;
+esac
 
 mkdir "$work/plugins"
 unzip -q "$zip" gateway-identity.so -d "$work/plugins"
@@ -52,12 +62,12 @@ plugins:
   enabled: true
   dir: plugins
   configs:
-    gateway-identity: {enabled: true, secret: $secret}
+    gateway-identity: {enabled: true$setting}
 YAML
 
-echo "gateway-identity $version on CPA $cpa, linux/$arch"
+echo "gateway-identity $version on CPA $cpa, linux/$arch, secret in the ${SECRET_IN:-settings}"
 docker create --name "$name" --pull "${PULL:-never}" --platform "linux/$arch" \
-  --publish 127.0.0.1::8317 "eceasy/cli-proxy-api:$cpa" >/dev/null
+  --env GATEWAY_IDENTITY_SECRET="$variable" --publish 127.0.0.1::8317 "eceasy/cli-proxy-api:$cpa" >/dev/null
 docker cp --quiet "$work/config.yaml" "$name:/CLIProxyAPI/config.yaml"
 docker cp --quiet "$work/plugins" "$name:/CLIProxyAPI/"
 docker start "$name" >/dev/null
@@ -102,8 +112,16 @@ check 'secret and email' 200 "$(status --header "$token" --header "$email" "$mod
 check 'wrong secret and email' 401 "$(status --header 'x-gateway-token: wrong' --header "$email" "$models")"
 check 'secret alone' 401 "$(status --header "$token" "$models")"
 
+logged() { docker logs "$name" 2>&1 | grep -cF -- "$1" || true; }
+check 'warning: wrong secret' 1 "$(logged 'gateway-identity: a request carried an x-gateway-token that is not')"
+check 'warning: no identity' 1 "$(logged 'gateway-identity: a request with the right secret named nobody')"
+check 'email alone' 401 "$(status --header "$email" "$models")"
+check 'warning: no token' 1 "$(logged 'gateway-identity: a request named a person but carried no x-gateway-token')"
+check 'lines with the secret' 0 "$(logged "$secret")"
+check 'lines with the email' 0 "$(logged jane@example.com)"
+
 # CPA can refresh a plugin's models from v8.1.42 on.
-if [ "$(printf '%s\n' "$cpa" v8.1.42 | sort -V | head -n 1)" = v8.1.42 ]; then
+if [ "$(printf '%s\n' "$cpa_version" v8.1.42 | sort -V | head -n 1)" = v8.1.42 ]; then
   check 'refresh of the models' 200 "$(status --request POST --header "$management" "$plugins/gateway-identity/models/refresh")"
   check 'secret and email, again' 200 "$(status --header "$token" --header "$email" "$models")"
 fi

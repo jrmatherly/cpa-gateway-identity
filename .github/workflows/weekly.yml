@@ -1,0 +1,32 @@
+name: Weekly
+
+# New vulnerabilities and new CPA versions appear without a change in this repository.
+on:
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      cpa: ${{ steps.find.outputs.cpa }}
+    steps:
+      - name: 🔎 Find the newest CPA image
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api repos/router-for-me/CLIProxyAPI/releases/latest --jq .tag_name)
+          digest=$(docker buildx imagetools inspect "eceasy/cli-proxy-api:$version" --format '{{.Manifest.Digest}}')
+          echo "cpa=$version@$digest" | tee -a "$GITHUB_OUTPUT"
+
+  check:
+    needs: newest
+    uses: ./.github/workflows/check.yml
+    with:
+      cpa: ${{ needs.newest.outputs.cpa }}

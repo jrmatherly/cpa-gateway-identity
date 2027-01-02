@@ -35,6 +35,25 @@ typedef struct {
 extern int cliproxyPluginCall(char*, uint8_t*, size_t, cliproxy_buffer*);
 extern void cliproxyPluginFree(void*, size_t);
 extern void cliproxyPluginShutdown(void);
+
+// Shutdown does not clear this: CPA never frees the interface, and a reload of the same
+// file shares this variable.
+static const cliproxy_host_api* host_api;
+
+static void keep_host_api(const cliproxy_host_api* host) {
+	host_api = host;
+}
+
+static void call_host(const char* method, const uint8_t* request, size_t request_len) {
+	cliproxy_buffer response = {NULL, 0};
+	if (host_api == NULL || host_api->call == NULL) {
+		return;
+	}
+	host_api->call(host_api->host_ctx, method, request, request_len, &response);
+	if (response.ptr != NULL && host_api->free_buffer != NULL) {
+		host_api->free_buffer(response.ptr, response.len);
+	}
+}
 */
 import "C"
 
@@ -42,6 +61,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sync/atomic"
+	"time"
 	"unsafe"
 )
 
@@ -54,6 +74,8 @@ const (
 var version = "dev"
 
 var secret atomic.Value
+
+var warner = &warnings{write: logWarning}
 
 type envelope struct {
 	OK     bool           `json:"ok"`
@@ -69,10 +91,11 @@ type envelopeError struct {
 func main() {}
 
 //export cliproxy_plugin_init
-func cliproxy_plugin_init(_ *C.cliproxy_host_api, plugin *C.cliproxy_plugin_api) C.int {
+func cliproxy_plugin_init(host *C.cliproxy_host_api, plugin *C.cliproxy_plugin_api) C.int {
 	if plugin == nil {
 		return 1
 	}
+	C.keep_host_api(host)
 	plugin.abi_version = C.uint32_t(abiVersion)
 	plugin.call = C.cliproxy_plugin_call_fn(C.cliproxyPluginCall)
 	plugin.free_buffer = C.cliproxy_plugin_free_fn(C.cliproxyPluginFree)
@@ -109,6 +132,19 @@ func cliproxyPluginFree(ptr unsafe.Pointer, _ C.size_t) {
 //export cliproxyPluginShutdown
 func cliproxyPluginShutdown() {}
 
+// logWarning writes to CPA's log, which shows the message and drops fields that it
+// does not know.
+func logWarning(message string) {
+	raw, err := json.Marshal(map[string]string{"level": "warn", "message": "gateway-identity: " + message})
+	if err != nil {
+		return
+	}
+	method, request := C.CString("host.log"), C.CBytes(raw)
+	defer C.free(unsafe.Pointer(method))
+	defer C.free(request)
+	C.call_host(method, (*C.uint8_t)(request), C.size_t(len(raw)))
+}
+
 func handleMethod(method string, request []byte) envelope {
 	switch method {
 	case "plugin.register", "plugin.reconfigure":
@@ -118,7 +154,9 @@ func handleMethod(method string, request []byte) envelope {
 		if err := json.Unmarshal(request, &in); err != nil {
 			return failure(method, "invalid_request", "the request is not valid JSON")
 		}
-		secret.Store(secretFrom(in.ConfigYAML))
+		value := secretFrom(in.ConfigYAML)
+		secret.Store(value)
+		warner.report(settingsProblem(value), time.Now())
 		return envelope{OK: true, Result: registration()}
 	case "frontend_auth.identifier":
 		return envelope{OK: true, Result: map[string]string{"identifier": "gateway"}}
@@ -128,7 +166,9 @@ func handleMethod(method string, request []byte) envelope {
 			return failure(method, "invalid_request", "the request is not valid JSON")
 		}
 		want, _ := secret.Load().(string)
-		return envelope{OK: true, Result: decide(want, in.Headers)}
+		answer, problem := decide(want, in.Headers)
+		warner.report(problem, time.Now())
+		return envelope{OK: true, Result: answer}
 	default:
 		return failure(method, "unknown_method", "unknown method: "+method)
 	}
@@ -140,14 +180,14 @@ func registration() any {
 	return map[string]any{
 		"schema_version": 7,
 		"metadata": map[string]any{
-			"Name":             "gateway-identity",
+			"Name":             "Gateway identity",
 			"Version":          version,
 			"Author":           "jrmatherly",
 			"GitHubRepository": "https://github.com/jrmatherly/cpa-gateway-identity",
 			"ConfigFields": []map[string]string{{
 				"Name":        "secret",
 				"Type":        "string",
-				"Description": "The value of the x-gateway-token header that your gateway sends, at least 32 characters",
+				"Description": "The value of the x-gateway-token header that your gateway sends, at least 32 characters. Leave it empty to read it from the environment variable " + secretVariable,
 			}},
 		},
 		"capabilities": map[string]bool{
