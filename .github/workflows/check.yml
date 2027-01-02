@@ -3,12 +3,15 @@ name: Check
 on:
   push:
     branches: ['**']
-  # release.yml runs the same jobs and publishes the files they built.
+  # release.yml runs the same jobs and publishes the files they built. weekly.yml runs
+  # them with the newest CPA.
   workflow_call:
     inputs:
       tag:
         description: The release tag, such as v0.1.0
-        required: true
+        type: string
+      cpa:
+        description: The CPA images to load the plugin into, as version@digest, in place of the two below
         type: string
 
 permissions:
@@ -19,26 +22,35 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 📦 Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # No caches: a release must not take files that another run left behind.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: 🐹 Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.27.5
           cache: false
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+      - name: ⚡ Set up Zig
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
           use-cache: false
-      - run: go vet ./...
-      - run: go test ./...
-      - run: shellcheck build.sh loadtest.sh
-      - name: Build
+      - name: 🧹 Vet
+        run: go vet ./...
+      - name: 🧪 Test
+        run: go test -race ./...
+      - name: 🛡️ Look for known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: 🐚 Check the shell scripts
+        run: shellcheck build.sh loadtest.sh
+      - name: 🔨 Build
         env:
           TAG: ${{ inputs.tag || 'v0.0.0' }}
         run: ./build.sh "${TAG#v}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: 📤 Upload the built files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
@@ -56,18 +68,26 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 📦 Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: 📥 Download the built files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
-      - name: Load the plugin into the oldest and the newest CPA tried so far
+      # Without an input, the oldest and the newest CPA tried so far.
+      - name: 🚀 Load the plugin into CPA
         env:
           ARCH: ${{ matrix.arch }}
           PULL: missing
+          CPA: >-
+            ${{ inputs.cpa || 'v8.1.29@sha256:7cda7d890f8b72c0502779ebb51579940075baeec4de7aeae5d4458a6c6d2402
+            v8.2.0@sha256:00fd104c159bf7b83825dce2256a39121eecc407088df3819a332b92a86562db' }}
         run: |
-          for cpa in v8.1.29 v8.2.0; do
-            ./loadtest.sh dist/gateway-identity_*_linux_"$ARCH".zip "$cpa"
+          for cpa in $CPA; do
+            for place in settings environment; do
+              SECRET_IN=$place ./loadtest.sh dist/gateway-identity_*_linux_"$ARCH".zip "$cpa"
+            done
           done

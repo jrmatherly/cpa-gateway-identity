@@ -1,0 +1,19 @@
+# Keeps the pinned actions and the Go modules current. A version must be a week old
+# before Dependabot proposes it, so that a bad one is usually withdrawn first.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

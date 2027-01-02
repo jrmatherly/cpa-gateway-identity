@@ -4,11 +4,13 @@
     {
       "id": "gateway-identity",
       "name": "Gateway identity",
-      "description": "Names the person behind each request that comes through a Claude apps gateway.",
+      "description": "Counts each request through a Claude apps gateway for the person who sent it, and not for a shared key. Linux only.",
       "author": "jrmatherly",
       "logo": "https://raw.githubusercontent.com/jrmatherly/cpa-gateway-identity/main/assets/logo.svg",
       "repository": "https://github.com/jrmatherly/cpa-gateway-identity",
+      "homepage": "https://github.com/jrmatherly/oh-my-cpa/blob/main/docs/operate/claude-apps-gateway.md",
       "license": "MIT",
+      "tags": ["Auth", "Claude", "Usage", "Identity"],
       "install": { "type": "github-release" }
     }
   ]
