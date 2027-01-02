@@ -6,6 +6,7 @@
       "name": "Gateway identity",
       "description": "Names the person behind each request that comes through a Claude apps gateway.",
       "author": "jrmatherly",
+      "logo": "https://raw.githubusercontent.com/jrmatherly/cpa-gateway-identity/main/assets/logo.svg",
       "repository": "https://github.com/jrmatherly/cpa-gateway-identity",
       "license": "MIT",
       "install": { "type": "github-release" }
