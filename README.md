@@ -51,8 +51,8 @@ the plugin declines, and CPA checks its client keys as usual.
   request, and so this secret and the email. Install only plugins that you trust
   with both.
 - **CPA shows both to its operators.** Whoever can read CPA's configuration, also
-  through its management API, can read the secret. CPA's request and error logs hold
-  the email in plain text.
+  through its management API, can read a secret that is set there. CPA's request and
+  error logs hold the email in plain text.
 - **Keep at least one client key in CPA.** Without one, CPA lets everybody in
   while this plugin is off or does not load.
 - **The gateway's credential for CPA must not be one of CPA's client keys.**
@@ -61,7 +61,7 @@ the plugin declines, and CPA checks its client keys as usual.
 
 ## The setting
 
-The plugin has one setting of its own, `secret`. Without it, or when the settings
+The plugin has one setting of its own, `secret`. Without a secret, or when the settings
 are not valid YAML, the plugin declines every request.
 
 ```yaml
@@ -77,11 +77,34 @@ Make the secret with `openssl rand -hex 32`. The plugin refuses one that is shor
 than 32 characters. CPA then answers the gateway's requests with 401, and a gateway
 with a second upstream serves people there instead.
 
+To keep the secret out of CPA's configuration, leave `secret` out and set the environment
+variable `GATEWAY_IDENTITY_SECRET` for the CPA process. The setting wins if you use both.
+Restart CPA after you change the variable. Every plugin in CPA can read the variable too.
+
 Configure your gateway to forward the user's identity and to send the same value
 in the `x-gateway-token` header.
 
 With Oh My CPA, use a version whose release notes name the Claude apps gateway. An
 older one stores the first 8 characters of the email and cannot match the person.
+
+## When requests are refused
+
+CPA's log says why, in a line that starts with `gateway-identity:`.
+
+| The line says | What to do |
+| --- | --- |
+| no secret is set, or the settings cannot be read | Set `secret` to a text in quotes, or set `GATEWAY_IDENTITY_SECRET` |
+| the secret is shorter than 32 characters | Make a longer one and give it to the gateway too |
+| a request carried an x-gateway-token that is not the plugin's secret | Give both sides the same secret. Somebody who tries secrets also causes this line |
+| a request named a person but carried no x-gateway-token | Add the header to the gateway's CPA upstream |
+| a request with the right secret named nobody | Set `forward_user_identity: true` on the gateway's CPA upstream |
+
+The first two appear when CPA loads the plugin or its settings change, and the others
+when such a request comes. Each appears at most once a minute. No line holds a secret or
+a person.
+
+The plugin cannot warn when the gateway sends one of CPA's client keys. CPA then accepts
+the key and does not ask the plugin.
 
 ## Limits, and `cpa-key-billing`
 
@@ -133,7 +156,8 @@ It needs Docker, `curl`, `jq` and `unzip`:
 ```
 
 It uses the CPA image for the file's architecture that is already on your
-machine. Put `PULL=missing` in front to download a missing one.
+machine. Put `PULL=missing` in front to download a missing one, and
+`SECRET_IN=environment` to test the environment variable.
 
 ## License
 

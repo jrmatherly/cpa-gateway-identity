@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"unicode/utf8"
 
@@ -22,6 +23,10 @@ type decision struct {
 	DenyMessage    string `json:",omitempty"`
 }
 
+// secretVariable names the environment variable of the CPA process that holds the
+// secret when the setting is empty.
+const secretVariable = "GATEWAY_IDENTITY_SECRET"
+
 // secretFrom reads the plugin's one setting. CPA passes the YAML as the operator
 // wrote it. Settings that do not parse give no secret, so the plugin declines.
 func secretFrom(configYAML []byte) string {
@@ -29,31 +34,50 @@ func secretFrom(configYAML []byte) string {
 	if err := yaml.Unmarshal(configYAML, &config); err != nil {
 		return ""
 	}
-	return config.Secret
+	if config.Secret != "" {
+		return config.Secret
+	}
+	// A secret that comes from a file often ends in a line break.
+	return strings.TrimSpace(os.Getenv(secretVariable))
 }
 
 // minSecretLength keeps the secret out of reach of somebody who knows an email and
 // its caller's name and tries secrets until they match.
 const minSecretLength = 32
 
+func isShort(secret string) bool {
+	return utf8.RuneCountInString(secret) < minSecretLength
+}
+
 // decide trusts the identity headers only beside the secret. The zero decision
-// declines, and CPA then tries its client keys.
-func decide(secret string, headers http.Header) decision {
-	if secret == "" || subtle.ConstantTimeCompare([]byte(secret), []byte(headers.Get("x-gateway-token"))) != 1 {
-		return decision{}
+// declines, and CPA then tries its client keys. The text says what the operator must
+// repair, if the settings alone do not show it.
+func decide(secret string, headers http.Header) (decision, string) {
+	token := headers.Get("x-gateway-token")
+	if secret == "" {
+		return decision{}, ""
 	}
-	if utf8.RuneCountInString(secret) < minSecretLength {
-		return decision{DenyStatusCode: http.StatusUnauthorized, DenyMessage: "the plugin's secret is shorter than 32 characters"}
+	if token == "" {
+		if headers.Get("x-claude-gateway-user-email") != "" || headers.Get("x-claude-gateway-user-id") != "" {
+			return decision{}, warnNoToken
+		}
+		return decision{}, ""
+	}
+	if subtle.ConstantTimeCompare([]byte(secret), []byte(token)) != 1 {
+		return decision{}, warnWrongSecret
+	}
+	if isShort(secret) {
+		return decision{DenyStatusCode: http.StatusUnauthorized, DenyMessage: "the plugin's secret is shorter than 32 characters"}, ""
 	}
 	email := strings.Map(lowerASCII, identity(headers, "x-claude-gateway-user-email"))
 	// An email that reads like a subject would name somebody else.
 	if email != "" && !strings.HasPrefix(email, "subject:") {
-		return decision{Authenticated: true, Principal: callerName(secret, email)}
+		return decision{Authenticated: true, Principal: callerName(secret, email)}, ""
 	}
 	if id := identity(headers, "x-claude-gateway-user-id"); id != "" {
-		return decision{Authenticated: true, Principal: callerName(secret, "subject:"+id)}
+		return decision{Authenticated: true, Principal: callerName(secret, "subject:"+id)}, ""
 	}
-	return decision{DenyStatusCode: http.StatusUnauthorized, DenyMessage: "the gateway sent no identity"}
+	return decision{DenyStatusCode: http.StatusUnauthorized, DenyMessage: "the gateway sent no identity"}, warnNoIdentity
 }
 
 // callerName adds an ending that only a holder of the secret can compute. Another
