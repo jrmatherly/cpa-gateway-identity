@@ -5,8 +5,12 @@ It names the person behind each request that comes through a
 [Claude apps gateway](https://code.claude.com/docs/en/claude-apps-gateway-config),
 so CPA counts the request as theirs.
 
-Until the [releases page](https://github.com/jrmatherly/cpa-gateway-identity/releases)
-lists a version, there is nothing to install.
+To install it, add this address to the plugin sources of CPA's store
+(`plugins.store-sources`), then install **Gateway identity** from there:
+
+```text
+https://raw.githubusercontent.com/jrmatherly/cpa-gateway-identity/main/registry.json
+```
 
 ## What it does
 
